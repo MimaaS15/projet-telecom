@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attrition télécom</title>
+<style>
+body{font:16px system-ui;background:#f2f5f9;color:#14243b;margin:0}
+main{max-width:1050px;margin:3rem auto;padding:0 1rem}
+section{background:white;border-radius:14px;padding:1.5rem;margin:1rem 0;overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left}
+td,th{padding:.65rem;border-bottom:1px solid #dce3eb}
+canvas{max-height:260px}
+</style>
+<main>
+<h1>Attrition télécom</h1>
+<p id="status" role="status"></p>
+<section><h2>Clients par niveau de risque</h2><canvas id="risk"></canvas></section>
+<section><h2>Derniers lots traités</h2>
+<table><thead><tr><th>Fichier</th><th>Date</th><th>Clients</th><th>À risque</th><th>Risque maximal</th><th>Modèle</th></tr></thead>
+<tbody id="rows"></tbody></table></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8"></script>
+<script src="config.js"></script>
+<script>
+const status = document.getElementById('status');
+const chart = new Chart(document.getElementById('risk'), {
+  type: 'bar',
+  data: {labels: ['À risque', 'Sous le seuil'], datasets: [{data:[0,0], backgroundColor:['#c4484c','#16758d']}]},
+  options: {plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,ticks:{precision:0}}}}
+});
+async function refresh() {
+  try {
+    const response = await fetch(window.RECENT_URL, {cache:'no-store'});
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const rows = await response.json();
+    const body = document.getElementById('rows');
+    body.replaceChildren();
+    let clients = 0;
+    let atRisk = 0;
+    for (const row of rows) {
+      clients += row.count;
+      atRisk += row.atRisk;
+      const tr = body.insertRow();
+      const percent = Math.round(100 * row.highestRisk.churn_probability);
+      for (const value of [row.fileName, new Date(row.timestamp).toLocaleString('fr-FR'),
+        row.count, row.atRisk, row.highestRisk.customerID + ' · ' + percent + ' %', row.modelVersion]) {
+        tr.insertCell().textContent = value;
+      }
+    }
+    chart.data.datasets[0].data = [atRisk, clients - atRisk];
+    chart.update();
+    status.textContent = rows.length ? 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR') : 'Aucun lot traité.';
+  } catch (error) {
+    status.textContent = 'Actualisation impossible · ' + error.message;
+  }
+}
+refresh();
+setInterval(refresh, 30000);
+</script>

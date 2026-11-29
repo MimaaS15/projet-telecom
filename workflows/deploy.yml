@@ -1,0 +1,29 @@
+name: Déploiement Azure
+on:
+  workflow_dispatch:
+    inputs:
+      image_sha:
+        description: SHA complet du commit publié par la CI
+        required: true
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Déployer l’image
+        env:
+          IMAGE_SHA: ${{ inputs.image_sha }}
+          RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+          CONTAINER_APP: ${{ vars.CONTAINER_APP }}
+        run: |
+          [[ "$IMAGE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          az containerapp update -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
+            --image "ghcr.io/${GITHUB_REPOSITORY,,}/api:$IMAGE_SHA"

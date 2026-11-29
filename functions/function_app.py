@@ -1,0 +1,124 @@
+import csv
+import hashlib
+import io
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from urllib.parse import unquote, urlsplit
+
+import azure.functions as func
+import httpx
+from azure.core import MatchConditions
+from azure.cosmos import CosmosClient, exceptions
+from azure.identity import DefaultAzureCredential
+from azure.storage.blob import BlobServiceClient
+from azure.storage.queue import QueueClient, BinaryBase64EncodePolicy
+
+app = func.FunctionApp()
+credential = DefaultAzureCredential()
+storage = BlobServiceClient(os.environ["BLOB_URL"], credential)
+queue = QueueClient(
+    os.environ["QUEUE_URL"], "inference-requests", credential=credential,
+    message_encode_policy=BinaryBase64EncodePolicy(),
+)
+db = CosmosClient(os.environ["COSMOS_URL"], credential=credential)
+results = db.get_database_client("pipeline").get_container_client("inferences")
+http = httpx.Client(timeout=45)
+LIMIT = 512 * 1024
+COLUMNS = set((
+    "customerID gender SeniorCitizen Partner Dependents tenure PhoneService MultipleLines "
+    "InternetService OnlineSecurity OnlineBackup DeviceProtection TechSupport StreamingTV "
+    "StreamingMovies Contract PaperlessBilling PaymentMethod MonthlyCharges TotalCharges"
+).split())
+
+
+def parse_csv(data):
+    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig")), strict=True)
+    if set(reader.fieldnames or []) != COLUMNS or len(reader.fieldnames) != len(COLUMNS):
+        raise ValueError("Colonnes CSV incorrectes")
+    rows = []
+    for row in reader:
+        if None in row or any(value is None for value in row.values()):
+            raise ValueError("Nombre de champs incorrect")
+        clean = {key: value.strip() for key, value in row.items()}
+        if any(not value for key, value in clean.items() if key != "TotalCharges"):
+            raise ValueError("Champ obligatoire vide")
+        if int(clean["SeniorCitizen"]) not in (0, 1) or int(clean["tenure"]) < 0:
+            raise ValueError("Âge ou ancienneté invalide")
+        for key in ("MonthlyCharges", "TotalCharges"):
+            if key == "TotalCharges" and not clean[key]:
+                clean[key] = None
+                continue
+            if not 0 <= float(clean[key]) < float("inf"):
+                raise ValueError("Montant invalide")
+        rows.append(clean)
+        if len(rows) > 1000:
+            raise ValueError("Plus de 1000 clients")
+    if not rows:
+        raise ValueError("Fichier vide")
+    return rows
+
+
+@app.event_grid_trigger(arg_name="event")
+def dispatcher(event: func.EventGridEvent):
+    data = event.get_json()
+    name = unquote(urlsplit(data["url"]).path.split("/", 2)[2])
+    etag = data["eTag"]
+    identity = hashlib.sha256(json.dumps([name, etag]).encode()).hexdigest()
+    blob = storage.get_blob_client("input", name)
+    try:
+        if not name.lower().endswith(".csv") or data["contentLength"] > LIMIT:
+            raise ValueError("Extension ou taille invalide")
+        parse_csv(blob.download_blob(etag=etag, match_condition=MatchConditions.IfNotModified).readall())
+    except (ValueError, csv.Error) as error:
+        storage.get_blob_client("rejected", f"{identity}.json").upload_blob(
+            json.dumps({"fileName": name, "etag": etag, "reason": str(error)}), overwrite=True
+        )
+        logging.warning("CSV rejeté %s : %s", name, error)
+        return
+    queue.send_message(json.dumps({
+        "id": identity, "fileName": name, "etag": etag,
+        "size": data["contentLength"], "timestamp": event.event_time.isoformat(),
+    }).encode())
+
+
+@app.queue_trigger(arg_name="message", queue_name="inference-requests", connection="QueueConnection")
+def worker(message: func.QueueMessage):
+    job = json.loads(message.get_body())
+    name, identity = job["fileName"], job["id"]
+    try:
+        results.read_item(item=identity, partition_key=name)
+        return
+    except exceptions.CosmosResourceNotFoundError:
+        pass
+    blob = storage.get_blob_client("input", name)
+    rows = parse_csv(blob.download_blob(
+        etag=job["etag"], match_condition=MatchConditions.IfNotModified
+    ).readall())
+    response = http.post(os.environ["API_URL"].rstrip("/") + "/predict", json={"clients": rows})
+    response.raise_for_status()
+    result = response.json()
+    predictions = result["predictions"]
+    storage.get_blob_client("output", f"{identity}.json").upload_blob(
+        json.dumps({"fileName": name, **result}), overwrite=True
+    )
+    results.upsert_item({
+        "id": identity, "fileName": name, "timestamp": datetime.now(timezone.utc).isoformat(),
+        "count": len(predictions), "atRisk": sum(row["prediction"] for row in predictions),
+        "highestRisk": max(predictions, key=lambda row: row["churn_probability"]),
+        "latencyMs": result["latency_ms"], "modelVersion": result["model_version"],
+    })
+    logging.info("Inference completed file=%s clients=%d latency_ms=%.2f",
+                 name, len(predictions), result["latency_ms"])
+
+
+@app.route(route="recent", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def recent(request: func.HttpRequest):
+    del request
+    rows = results.query_items(
+        "SELECT TOP 20 c.fileName, c.timestamp, c.count, c.atRisk, c.highestRisk, "
+        "c.latencyMs, c.modelVersion FROM c ORDER BY c.timestamp DESC",
+        enable_cross_partition_query=True,
+    )
+    return func.HttpResponse(json.dumps(list(rows)), mimetype="application/json")
