@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r api/requirements.txt pytest httpx ruff
+      - run: ruff check api model functions
+      - run: python -m pytest -q
+      - run: docker build -f api/Dockerfile -t telecom-api .
+      - name: Publier sur GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/api"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag telecom-api "$image:$GITHUB_SHA"
+          docker tag telecom-api "$image:1.0.0"
+          docker push "$image:$GITHUB_SHA"
+          docker push "$image:1.0.0"
