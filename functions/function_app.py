@@ -4,7 +4,7 @@ import io
 import json
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import unquote, urlsplit
 
 import azure.functions as func
@@ -13,8 +13,9 @@ from azure.core import MatchConditions
 from azure.cosmos import CosmosClient, exceptions
 from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient
-from azure.storage.queue import QueueClient, BinaryBase64EncodePolicy
+from azure.storage.queue import BinaryBase64EncodePolicy, QueueClient
 
+logger = logging.getLogger(__name__)
 app = func.FunctionApp()
 credential = DefaultAzureCredential()
 storage = BlobServiceClient(os.environ["BLOB_URL"], credential)
@@ -26,11 +27,7 @@ db = CosmosClient(os.environ["COSMOS_URL"], credential=credential)
 results = db.get_database_client("pipeline").get_container_client("inferences")
 http = httpx.Client(timeout=45)
 LIMIT = 512 * 1024
-COLUMNS = set((
-    "customerID gender SeniorCitizen Partner Dependents tenure PhoneService MultipleLines "
-    "InternetService OnlineSecurity OnlineBackup DeviceProtection TechSupport StreamingTV "
-    "StreamingMovies Contract PaperlessBilling PaymentMethod MonthlyCharges TotalCharges"
-).split())
+COLUMNS = {"customerID", "gender", "SeniorCitizen", "Partner", "Dependents", "tenure", "PhoneService", "MultipleLines", "InternetService", "OnlineSecurity", "OnlineBackup", "DeviceProtection", "TechSupport", "StreamingTV", "StreamingMovies", "Contract", "PaperlessBilling", "PaymentMethod", "MonthlyCharges", "TotalCharges"}
 
 
 def parse_csv(data):
@@ -75,7 +72,7 @@ def dispatcher(event: func.EventGridEvent):
         storage.get_blob_client("rejected", f"{identity}.json").upload_blob(
             json.dumps({"fileName": name, "etag": etag, "reason": str(error)}), overwrite=True
         )
-        logging.warning("CSV rejeté %s : %s", name, error)
+        logger.warning("CSV rejeté %s : %s", name, error)
         return
     queue.send_message(json.dumps({
         "id": identity, "fileName": name, "etag": etag,
@@ -104,12 +101,12 @@ def worker(message: func.QueueMessage):
         json.dumps({"fileName": name, **result}), overwrite=True
     )
     results.upsert_item({
-        "id": identity, "fileName": name, "timestamp": datetime.now(timezone.utc).isoformat(),
+        "id": identity, "fileName": name, "timestamp": datetime.now(UTC).isoformat(),
         "count": len(predictions), "atRisk": sum(row["prediction"] for row in predictions),
         "highestRisk": max(predictions, key=lambda row: row["churn_probability"]),
         "latencyMs": result["latency_ms"], "modelVersion": result["model_version"],
     })
-    logging.info("Inference completed file=%s clients=%d latency_ms=%.2f",
+    logger.info("Inference completed file=%s clients=%d latency_ms=%.2f",
                  name, len(predictions), result["latency_ms"])
 
 
