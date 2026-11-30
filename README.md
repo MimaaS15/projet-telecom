@@ -4,6 +4,8 @@ Un fichier CSV représente un lot de clients. Chaque client reçoit un score de 
 
 **Démonstration Azure :** [tableau de bord](https://sttelecomft26.z1.web.core.windows.net/) · [santé de l’API](https://api-telecom-ft26.icydesert-89a8fe27.switzerlandnorth.azurecontainerapps.io/health). Le déploiement manuel fonctionne sur mon abonnement étudiant ; le déploiement automatique attend encore la configuration de l’environnement GitHub `production` par le propriétaire du dépôt.
 
+Pour la présentation, j’ai déposé un [lot de 300 clients](examples/presentation-300.csv) provenant uniquement du jeu de test. Le modèle en a classé **70 à risque**. Le tableau de bord additionne ce lot au premier test de 3 clients : il affiche donc **303 clients, dont 71 à risque**. La méthode de sélection et les résultats détaillés sont dans [docs/presentation-300.md](docs/presentation-300.md).
+
 ```mermaid
 flowchart TD
     I[Blob input] --> E[Event Grid]

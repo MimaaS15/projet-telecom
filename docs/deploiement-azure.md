@@ -10,6 +10,7 @@ J’ai déployé le circuit sur mon abonnement Azure for Students, dans le group
 | Event Grid | L’abonnement `blob-to-dispatcher` est actif sur les créations de fichiers dans `input/`. |
 | Fichier valide | `demo-valid-20261130121020.csv` : 3 prédictions, dont 1 client à risque ; le résultat est dans `output/` et Cosmos DB. |
 | Fichier invalide | `demo-invalid-20261130121020.csv` : original et `motif.json` dans `rejected/`, avec « Colonnes CSV incorrectes ». |
+| Lot de présentation | `presentation-300-20261130.csv` : 300 clients, dont 70 prédits à risque ; résultat dans `output/` et Cosmos DB. |
 | CI | Les vérifications de la branche ont réussi sur GitHub. |
 
 Le tableau et l’API sont publics pour la démonstration. Le registre Azure Container Registry Basic est encore actif et entraîne un coût tant que je le garde. Le budget de 20 € envoie des alertes, mais ne coupe pas automatiquement les ressources. L’environnement GitHub `production` et la visibilité du package GHCR restent à régler par le propriétaire du dépôt avant le premier déploiement automatique.
