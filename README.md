@@ -2,9 +2,9 @@
 
 Un fichier CSV représente un lot de clients. Chaque client reçoit un score de risque de résiliation. Le seuil de classification initial est 0,50.
 
-**Démonstration Azure :** [tableau de bord](https://sttelecomft26.z1.web.core.windows.net/) · [santé de l’API](https://api-telecom-ft26.icydesert-89a8fe27.switzerlandnorth.azurecontainerapps.io/health). Le déploiement manuel fonctionne sur mon abonnement étudiant ; le déploiement automatique attend encore la configuration de l’environnement GitHub `production` par le propriétaire du dépôt.
+**Démonstration Azure :** [tableau de bord](https://sttelecomft26.z1.web.core.windows.net/) · [santé de l’API](https://api-telecom-ft26.icydesert-89a8fe27.switzerlandnorth.azurecontainerapps.io/health). Le [déploiement automatique](https://github.com/MimaaS15/projet-telecom/actions/runs/46525094257) a réussi sur mon abonnement étudiant après validation de l’environnement GitHub `production`.
 
-Pour la présentation, j’ai déposé un [lot de 300 clients](examples/presentation-300.csv) provenant uniquement du jeu de test. Le modèle en a classé **70 à risque**. Le tableau de bord additionne ce lot au premier test de 3 clients : il affiche donc **303 clients, dont 71 à risque**. La méthode de sélection et les résultats détaillés sont dans [docs/presentation-300.md](docs/presentation-300.md).
+Pour la présentation, j’ai déposé un [lot de 300 clients](examples/presentation-300.csv) provenant uniquement du jeu de test. Le modèle en a classé **70 à risque**. Après les deux tests de 3 clients, le tableau de bord affiche **306 clients, dont 72 à risque**, répartis en trois lots valides. La méthode de sélection du grand lot est dans [docs/presentation-300.md](docs/presentation-300.md).
 
 ```mermaid
 flowchart TD
@@ -57,9 +57,9 @@ Pour réentraîner : installer `model/requirements.txt`, télécharger le CSV IB
 3. **Responsable Functions** — Créer une Function App Flex Python 3.12 et activer son identité attribuée par le système. Lui donner les rôles de données Storage et Cosmos indiqués dans l’énoncé. Configurer les paramètres `BLOB_URL`, `QUEUE_URL`, `COSMOS_URL`, `API_URL`, et `QueueConnection__queueServiceUri` (même URL que `QUEUE_URL`). Conserver les paramètres d’hébergement Functions. Publier le dossier `functions/` depuis Azure Functions Core Tools ou VS Code. Créer le filtre Event Grid sur `Microsoft.Storage.BlobCreated` et `/blobServices/default/containers/input/` après publication.
 4. **Responsable tableau et preuves** — Régler `web/config.js` sur l’URL HTTPS de `/api/recent`, publier le dossier `web/` dans `$web` et autoriser uniquement l’origine du site dans le CORS Functions. Utiliser les fichiers de démonstration, avec des identifiants fictifs. Déposer `examples/valid.csv`, puis `examples/invalid.csv`. Vérifier le résultat dans `output/`, le motif dans `rejected/` et le tableau de bord après son prochain rafraîchissement.
 
-Le workflow `.github/workflows/deploy.yml` démarre après une CI réussie sur `main` et attend l’approbation de l’environnement GitHub `production`. Le propriétaire du dépôt doit configurer cet environnement avec un relecteur obligatoire et les variables non sensibles `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `RESOURCE_GROUP`, `CONTAINER_APP`, `CONTAINER_ENV`, `APP_INSIGHTS`, `FUNCTION_APP`, `STORAGE_ACCOUNT` et `COSMOS_ACCOUNT`. Le sujet OIDC doit correspondre exactement à `repo:MimaaS15/projet-telecom:environment:production`. L’identité GitHub reçoit le rôle Contributor sur le seul groupe du projet ; les rôles de données de la Function App et les droits de publication Blob de l’identité GitHub sont attribués séparément par le propriétaire de l’abonnement. Aucun mot de passe ni clé Azure ne doit être placé dans GitHub.
+Le workflow `.github/workflows/deploy.yml` démarre après une CI réussie sur `main` et attend mon approbation dans l’environnement GitHub `production`. Cet environnement est limité à `main` et contient les variables non sensibles `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `RESOURCE_GROUP`, `CONTAINER_APP`, `CONTAINER_ENV`, `APP_INSIGHTS`, `FUNCTION_APP`, `STORAGE_ACCOUNT` et `COSMOS_ACCOUNT`. Le sujet OIDC observé dans le jeton GitHub et enregistré dans Azure est exactement `repo:MimaaS15@360226842/projet-telecom@1476785081:environment:production`. L’identité GitHub reçoit le rôle Contributor sur le seul groupe du projet ; les rôles de données de la Function App et les droits de publication Blob de l’identité GitHub sont attribués séparément. Aucun mot de passe ni clé Azure n’est placé dans GitHub.
 
-Le workflow publie l’image vérifiée, contrôle le SHA avec `/version`, publie les trois fonctions, relie Event Grid après la publication du dispatcher, puis met en ligne le modèle et le site statique. Il suppose que le socle Azure et ses rôles existent déjà. Le premier déploiement ne doit être approuvé qu’après cette préparation.
+Le workflow publie l’image vérifiée, contrôle le SHA avec `/version`, publie les trois fonctions, relie Event Grid après la publication du dispatcher, puis met en ligne le modèle et le site statique. Il suppose que le socle Azure et ses rôles existent déjà. J’ai vérifié en production le commit `810a51b0d5bc61d7c2ba294684b41ff7b565e603`.
 
 ## Requêtes de suivi dans Log Analytics
 
@@ -94,17 +94,17 @@ AppRequests
 | order by requetes desc
 ```
 
-### État du déploiement manuel
+### État du déploiement Azure
 
-J’ai créé les ressources dans `rg-telecom-ft26` en Suisse du Nord, sur mon abonnement Azure for Students. Le budget mensuel de 20 € possède des alertes à 20 %, 50 % et 80 %. La base Cosmos DB utilise le niveau gratuit. Le package GHCR de l’API est maintenant lisible sans authentification. Le groupe conserve temporairement un registre Azure Container Registry Basic jusqu’au premier déploiement automatique réussi depuis GHCR.
+J’ai créé les ressources dans `rg-telecom-ft26` en Suisse du Nord, sur mon abonnement Azure for Students. Le budget mensuel de 20 € possède des alertes à 20 %, 50 % et 80 %. La base Cosmos DB utilise le niveau gratuit. L’API utilise l’image publique GHCR du commit déployé. J’ai supprimé le registre Azure Container Registry Basic qui servait aux premiers essais.
 
 Le 30 novembre 2026, j’ai vérifié les routes `/health`, `/version` et `/predict` de l’API, les trois fonctions `dispatcher`, `worker` et `recent`, ainsi que l’abonnement Event Grid. Le CSV valide a produit un fichier dans `output/` et une ligne dans Cosmos DB. Le CSV invalide a été conservé dans `rejected/` avec le motif `Colonnes CSV incorrectes`. Le tableau de bord affiche le lot valide et le graphique correspondant. Les noms des fichiers de test et les résultats figurent dans [docs/deploiement-azure.md](docs/deploiement-azure.md).
 
-La branche de déploiement est proposée dans la [demande de fusion #1](https://github.com/MimaaS15/projet-telecom/pull/1). Avant sa fusion, le propriétaire doit créer l’environnement GitHub `production` avec approbation obligatoire, le limiter à `main` et renseigner les variables indiquées plus haut. Je vérifierai ensuite un déploiement GitHub Actions réel avant de retirer le registre temporaire.
+La [demande de fusion #1](https://github.com/MimaaS15/projet-telecom/pull/1) a été intégrée à `main`. Le [déploiement GitHub Actions](https://github.com/MimaaS15/projet-telecom/actions/runs/46525094257) a réussi après correction du sujet OIDC. Un nouveau CSV valide a produit trois prédictions, dont une à risque ; un CSV invalide a été rejeté avec le motif `Colonnes CSV incorrectes`. Le tableau de bord affiche le nouveau lot.
 
 ## Points à finaliser et preuves à joindre
 
-- GitHub Actions : vérifier l’authentification OIDC et le déploiement automatique après configuration de `production` et fusion de la demande #1. La descente à zéro réplica a été vérifiée.
+- GitHub Actions : l’authentification OIDC et le déploiement automatique sont vérifiés. La descente à zéro réplica a également été vérifiée.
 - Rejets : le dispatcher conserve l’original et un motif JSON ; une démonstration Azure est vérifiée.
 - Observabilité : les métriques personnalisées `telecom.inferences` et `telecom.model.duration` sont présentes dans Azure. L’alerte de taux d’erreur surveille désormais les échecs du `worker` ; son déclenchement reste à confirmer. Le worker journalise le nombre de clients et la latence du modèle.
 - File poison : un message non JSON a été placé dans `inference-requests` ; après cinq essais, il est apparu dans `inference-requests-poison`. Les autres fichiers n’ont pas été affectés.
