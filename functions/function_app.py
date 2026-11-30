@@ -136,8 +136,8 @@ def worker(message: func.QueueMessage):
 
 
 @app.route(route="recent", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
-def recent(request: func.HttpRequest):
-    del request
+def recent(req: func.HttpRequest):
+    del req
     rows = results().query_items(
         "SELECT TOP 20 c.fileName, c.timestamp, c.count, c.atRisk, c.highestRisk, "
         "c.latencyMs, c.modelVersion FROM c ORDER BY c.timestamp DESC",
