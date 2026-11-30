@@ -1,0 +1,105 @@
+name: Déploiement Azure
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+      RG: ${{ vars.RESOURCE_GROUP }}
+      APP: ${{ vars.CONTAINER_APP }}
+      CONTAINER_ENV: ${{ vars.CONTAINER_ENV }}
+      APP_INSIGHTS: ${{ vars.APP_INSIGHTS }}
+      FUNC: ${{ vars.FUNCTION_APP }}
+      STORAGE: ${{ vars.STORAGE_ACCOUNT }}
+      COSMOS: ${{ vars.COSMOS_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Publier l’image validée sur Container Apps
+        run: |
+          test -n "$RG" && test -n "$APP" && test -n "$CONTAINER_ENV" && test -n "$APP_INSIGHTS"
+          test -n "$FUNC" && test -n "$STORAGE" && test -n "$COSMOS"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/api:$DEPLOY_SHA"
+          group_id=$(az group show -n "$RG" --query id -o tsv)
+          monitor=$(az resource show \
+            --ids "$group_id/providers/Microsoft.Insights/components/$APP_INSIGHTS" \
+            --api-version 2020-02-02 --query properties.ConnectionString -o tsv)
+          if az containerapp show -g "$RG" -n "$APP" -o none 2>/dev/null; then
+            az containerapp secret set -g "$RG" -n "$APP" --secrets "monitor=$monitor" -o none
+            az containerapp update -g "$RG" -n "$APP" --image "$image" \
+              --set-env-vars APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:monitor \
+              OTEL_SERVICE_NAME=telecom-api -o none
+          else
+            az containerapp create -g "$RG" -n "$APP" --environment "$CONTAINER_ENV" \
+              --image "$image" --target-port 8000 --ingress external \
+              --cpu 0.25 --memory 0.5Gi --min-replicas 0 --max-replicas 2 \
+              --secrets "monitor=$monitor" \
+              --env-vars APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:monitor \
+              OTEL_SERVICE_NAME=telecom-api -o none
+          fi
+          fqdn=$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)
+          echo "API_URL=https://$fqdn" >> "$GITHUB_ENV"
+      - name: Vérifier le commit en production
+        run: |
+          for n in {1..30}; do
+            if curl --max-time 15 -fsS "$API_URL/version" | jq -e --arg sha "$DEPLOY_SHA" '.commit == $sha'; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Configurer les fonctions et limiter CORS au site
+        run: |
+          origin=$(az storage account show -g "$RG" -n "$STORAGE" --query primaryEndpoints.web -o tsv)
+          az functionapp config appsettings set -g "$RG" -n "$FUNC" --settings \
+            API_URL="$API_URL" \
+            BLOB_URL="https://$STORAGE.blob.core.windows.net" \
+            QUEUE_URL="https://$STORAGE.queue.core.windows.net" \
+            QueueConnection__queueServiceUri="https://$STORAGE.queue.core.windows.net" \
+            QueueConnection__credential=managedidentity \
+            COSMOS_URL="https://$COSMOS.documents.azure.com:443/" -o none
+          az functionapp cors remove -g "$RG" -n "$FUNC" --allowed-origins '*' 'https://portal.azure.com' -o none || true
+          az functionapp cors add -g "$RG" -n "$FUNC" --allowed-origins "${origin%/}" -o none
+      - name: Publier les trois fonctions
+        working-directory: functions
+        run: |
+          zip -q "$RUNNER_TEMP/functions.zip" function_app.py host.json requirements.txt
+          az functionapp deployment source config-zip -g "$RG" -n "$FUNC" \
+            --src "$RUNNER_TEMP/functions.zip" --build-remote true --timeout 600 -o none
+      - name: Relier Event Grid après publication du dispatcher
+        run: |
+          scope=$(az storage account show -g "$RG" -n "$STORAGE" --query id -o tsv)
+          endpoint="$(az functionapp show -g "$RG" -n "$FUNC" --query id -o tsv)/functions/dispatcher"
+          if ! az eventgrid event-subscription show --name blob-to-dispatcher --source-resource-id "$scope" -o none 2>/dev/null; then
+            az eventgrid event-subscription create --name blob-to-dispatcher \
+              --source-resource-id "$scope" --endpoint-type azurefunction --endpoint "$endpoint" \
+              --included-event-types Microsoft.Storage.BlobCreated \
+              --subject-begins-with /blobServices/default/containers/input/ -o none
+          fi
+      - name: Publier le modèle et le tableau de bord
+        run: |
+          printf 'window.RECENT_URL = "https://%s.azurewebsites.net/api/recent";\n' "$FUNC" > web/config.js
+          az storage blob upload --auth-mode login --account-name "$STORAGE" \
+            -c models -n model-1.0.0.joblib -f model/model-1.0.0.joblib --overwrite -o none
+          az storage blob upload-batch --auth-mode login --account-name "$STORAGE" \
+            -d '$web' -s web --overwrite -o none
