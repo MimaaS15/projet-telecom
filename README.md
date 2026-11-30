@@ -61,6 +61,39 @@ Le workflow `.github/workflows/deploy.yml` démarre après une CI réussie sur `
 
 Le workflow publie l’image vérifiée, contrôle le SHA avec `/version`, publie les trois fonctions, relie Event Grid après la publication du dispatcher, puis met en ligne le modèle et le site statique. Il suppose que le socle Azure et ses rôles existent déjà. Le premier déploiement ne doit être approuvé qu’après cette préparation.
 
+## Requêtes de suivi dans Log Analytics
+
+J’ai exécuté ces trois requêtes dans l’espace `log-telecom-ft26`. Le 30 novembre 2026, elles ont montré deux lots et 303 clients traités, puis les latences de 22,2 ms et 18,5 ms pour les deux fichiers. Les requêtes HTTP de `recent` renvoyaient principalement le code 200. Les captures du portail restent à joindre au rendu.
+
+**Inférences par heure**
+
+```kusto
+AppTraces
+| where Message has "telecom.persisted"
+| extend d = parse_json(Message)
+| summarize lots = count(), clients = sum(toint(d.clients)) by bin(TimeGenerated, 1h)
+| order by TimeGenerated desc
+```
+
+**Cinq fichiers les plus lents**
+
+```kusto
+AppTraces
+| where Message has "telecom.persisted"
+| extend d = parse_json(Message)
+| project fichier = tostring(d.fileName), clients = toint(d.clients),
+          latence_ms = todouble(d.latencyMs)
+| top 5 by latence_ms desc
+```
+
+**Codes HTTP et erreurs**
+
+```kusto
+AppRequests
+| summarize requetes = count() by Name, ResultCode
+| order by requetes desc
+```
+
 ### État du déploiement manuel
 
 J’ai créé les ressources dans `rg-telecom-ft26` en Suisse du Nord, sur mon abonnement Azure for Students. Le budget mensuel de 20 € possède des alertes à 20 %, 50 % et 80 %. La base Cosmos DB utilise le niveau gratuit. Le groupe conserve temporairement un registre Azure Container Registry Basic pour héberger l’image de démonstration tant que le package GitHub n’est pas public.
