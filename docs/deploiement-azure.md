@@ -15,6 +15,8 @@ J’ai déployé le circuit sur mon abonnement Azure for Students, dans le group
 | File poison | Un unique message de test non JSON a échoué cinq fois. La file normale est revenue à 0 message et `inference-requests-poison` contient 1 message. |
 | CI | Les vérifications de la branche ont réussi sur GitHub. |
 
-Le tableau et l’API sont publics pour la démonstration. Le registre Azure Container Registry Basic est encore actif et entraîne un coût tant que je le garde. Le budget de 20 € envoie des alertes, mais ne coupe pas automatiquement les ressources. L’environnement GitHub `production` et la visibilité du package GHCR restent à régler par le propriétaire du dépôt avant le premier déploiement automatique.
+Le tableau et l’API sont publics pour la démonstration. Le package GHCR de l’API est désormais accessible sans authentification ; je l’ai vérifié sur le manifeste de l’image. Le registre Azure Container Registry Basic est encore actif et entraîne un coût tant que je le garde. Le budget de 20 € envoie des alertes, mais ne coupe pas automatiquement les ressources. L’environnement GitHub `production` reste à régler par le propriétaire du dépôt avant le premier déploiement automatique.
 
 Pour le test de la file poison, j’ai envoyé le texte non JSON `not-json` directement dans `inference-requests`. Le `worker` ne pouvait pas le décoder. Le réglage `maxDequeueCount: 5` de `functions/host.json` a déplacé le message dans `inference-requests-poison`. Ce test n’a modifié aucun résultat client.
+
+Les deux métriques personnalisées `telecom.inferences` et `telecom.model.duration` sont présentes dans Application Insights. L’alerte `erreurs-telecom-ft26` surveille maintenant le taux d’échec du `worker` dans `AppRequests`, car les appels HTTP de l’API n’apparaissaient pas dans cette table. Les cinq échecs contrôlés du test de la file poison donnent un taux de 100 % dans la requête ; le déclenchement effectif de l’alerte est encore à confirmer.

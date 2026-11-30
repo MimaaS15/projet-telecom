@@ -96,16 +96,16 @@ AppRequests
 
 ### État du déploiement manuel
 
-J’ai créé les ressources dans `rg-telecom-ft26` en Suisse du Nord, sur mon abonnement Azure for Students. Le budget mensuel de 20 € possède des alertes à 20 %, 50 % et 80 %. La base Cosmos DB utilise le niveau gratuit. Le groupe conserve temporairement un registre Azure Container Registry Basic pour héberger l’image de démonstration tant que le package GitHub n’est pas public.
+J’ai créé les ressources dans `rg-telecom-ft26` en Suisse du Nord, sur mon abonnement Azure for Students. Le budget mensuel de 20 € possède des alertes à 20 %, 50 % et 80 %. La base Cosmos DB utilise le niveau gratuit. Le package GHCR de l’API est maintenant lisible sans authentification. Le groupe conserve temporairement un registre Azure Container Registry Basic jusqu’au premier déploiement automatique réussi depuis GHCR.
 
 Le 30 novembre 2026, j’ai vérifié les routes `/health`, `/version` et `/predict` de l’API, les trois fonctions `dispatcher`, `worker` et `recent`, ainsi que l’abonnement Event Grid. Le CSV valide a produit un fichier dans `output/` et une ligne dans Cosmos DB. Le CSV invalide a été conservé dans `rejected/` avec le motif `Colonnes CSV incorrectes`. Le tableau de bord affiche le lot valide et le graphique correspondant. Les noms des fichiers de test et les résultats figurent dans [docs/deploiement-azure.md](docs/deploiement-azure.md).
 
-La branche de déploiement est proposée dans la [demande de fusion #1](https://github.com/MimaaS15/projet-telecom/pull/1). Avant sa fusion, le propriétaire doit créer l’environnement GitHub `production` avec approbation obligatoire, le limiter à `main`, renseigner les variables indiquées plus haut et rendre le package GHCR lisible par Container Apps. Je vérifierai ensuite un déploiement GitHub Actions réel avant de retirer le registre temporaire.
+La branche de déploiement est proposée dans la [demande de fusion #1](https://github.com/MimaaS15/projet-telecom/pull/1). Avant sa fusion, le propriétaire doit créer l’environnement GitHub `production` avec approbation obligatoire, le limiter à `main` et renseigner les variables indiquées plus haut. Je vérifierai ensuite un déploiement GitHub Actions réel avant de retirer le registre temporaire.
 
 ## Points à finaliser et preuves à joindre
 
 - GitHub Actions : vérifier l’authentification OIDC et le déploiement automatique après configuration de `production` et fusion de la demande #1. La descente à zéro réplica a été vérifiée.
 - Rejets : le dispatcher conserve l’original et un motif JSON ; une démonstration Azure est vérifiée.
-- Observabilité : l’API initialise Azure Monitor OpenTelemetry lorsque la chaîne Application Insights est fournie et émet deux métriques personnalisées. Vérifier leur arrivée dans Azure et démontrer l’alerte. Le worker journalise le nombre de clients et la latence du modèle.
+- Observabilité : les métriques personnalisées `telecom.inferences` et `telecom.model.duration` sont présentes dans Azure. L’alerte de taux d’erreur surveille désormais les échecs du `worker` ; son déclenchement reste à confirmer. Le worker journalise le nombre de clients et la latence du modèle.
 - File poison : un message non JSON a été placé dans `inference-requests` ; après cinq essais, il est apparu dans `inference-requests-poison`. Les autres fichiers n’ont pas été affectés.
 - Captures KQL, résultats Azure, coûts, preuve de suppression, vidéo de cinq minutes maximum et soutenance. Suivre la liste des sections 4 et 9 de l’énoncé.
