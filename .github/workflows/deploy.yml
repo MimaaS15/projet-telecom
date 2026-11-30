@@ -23,6 +23,8 @@ jobs:
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
       RG: ${{ vars.RESOURCE_GROUP }}
       APP: ${{ vars.CONTAINER_APP }}
+      CONTAINER_ENV: ${{ vars.CONTAINER_ENV }}
+      APP_INSIGHTS: ${{ vars.APP_INSIGHTS }}
       FUNC: ${{ vars.FUNCTION_APP }}
       STORAGE: ${{ vars.STORAGE_ACCOUNT }}
       COSMOS: ${{ vars.COSMOS_ACCOUNT }}
@@ -37,9 +39,26 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Publier l’image validée sur Container Apps
         run: |
-          test -n "$RG" && test -n "$APP" && test -n "$FUNC" && test -n "$STORAGE" && test -n "$COSMOS"
+          test -n "$RG" && test -n "$APP" && test -n "$CONTAINER_ENV" && test -n "$APP_INSIGHTS"
+          test -n "$FUNC" && test -n "$STORAGE" && test -n "$COSMOS"
           image="ghcr.io/${GITHUB_REPOSITORY,,}/api:$DEPLOY_SHA"
-          az containerapp update -g "$RG" -n "$APP" --image "$image" -o none
+          group_id=$(az group show -n "$RG" --query id -o tsv)
+          monitor=$(az resource show \
+            --ids "$group_id/providers/Microsoft.Insights/components/$APP_INSIGHTS" \
+            --api-version 2020-02-02 --query properties.ConnectionString -o tsv)
+          if az containerapp show -g "$RG" -n "$APP" -o none 2>/dev/null; then
+            az containerapp secret set -g "$RG" -n "$APP" --secrets "monitor=$monitor" -o none
+            az containerapp update -g "$RG" -n "$APP" --image "$image" \
+              --set-env-vars APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:monitor \
+              OTEL_SERVICE_NAME=telecom-api -o none
+          else
+            az containerapp create -g "$RG" -n "$APP" --environment "$CONTAINER_ENV" \
+              --image "$image" --target-port 8000 --ingress external \
+              --cpu 0.25 --memory 0.5Gi --min-replicas 0 --max-replicas 2 \
+              --secrets "monitor=$monitor" \
+              --env-vars APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:monitor \
+              OTEL_SERVICE_NAME=telecom-api -o none
+          fi
           fqdn=$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)
           echo "API_URL=https://$fqdn" >> "$GITHUB_ENV"
       - name: Vérifier le commit en production
