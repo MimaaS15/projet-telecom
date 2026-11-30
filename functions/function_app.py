@@ -9,8 +9,8 @@ from urllib.parse import unquote, urlsplit
 
 import azure.functions as func
 import httpx
-from azure.core import MatchConditions
-from azure.cosmos import CosmosClient, exceptions
+from azure.core.exceptions import ResourceExistsError
+from azure.cosmos import CosmosClient
 from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient
 from azure.storage.queue import BinaryBase64EncodePolicy, QueueClient
@@ -57,21 +57,38 @@ def parse_csv(data):
     return rows
 
 
+def source(name, etag):
+    """Relire la version exacte qui a déclenché Event Grid."""
+    container = storage.get_container_client("input")
+    for item in container.list_blobs(name_starts_with=name, include=["versions"]):
+        if item.name == name and item.etag.strip('"') == etag.strip('"'):
+            return container.get_blob_client(name, version_id=item.version_id)
+    raise LookupError("Version source introuvable")
+
+
 @app.event_grid_trigger(arg_name="event")
 def dispatcher(event: func.EventGridEvent):
     data = event.get_json()
     name = unquote(urlsplit(data["url"]).path.split("/", 2)[2])
     etag = data["eTag"]
     identity = hashlib.sha256(json.dumps([name, etag]).encode()).hexdigest()
-    blob = storage.get_blob_client("input", name)
+    blob = source(name, etag)
     try:
         if not name.lower().endswith(".csv") or data["contentLength"] > LIMIT:
             raise ValueError("Extension ou taille invalide")
-        parse_csv(blob.download_blob(etag=etag, match_condition=MatchConditions.IfNotModified).readall())
-    except (ValueError, csv.Error) as error:
-        storage.get_blob_client("rejected", f"{identity}.json").upload_blob(
-            json.dumps({"fileName": name, "etag": etag, "reason": str(error)}), overwrite=True
-        )
+        parse_csv(blob.download_blob().readall())
+    except (ValueError, UnicodeError, csv.Error) as error:
+        original = storage.get_blob_client("rejected", f"{identity}/original.csv")
+        try:
+            original.upload_blob(blob.download_blob().chunks(), overwrite=False)
+        except ResourceExistsError:
+            pass
+        motif = storage.get_blob_client("rejected", f"{identity}/motif.json")
+        try:
+            motif.upload_blob(json.dumps({"fileName": name, "etag": etag,
+                                          "reason": str(error)}), overwrite=False)
+        except ResourceExistsError:
+            pass
         logger.warning("CSV rejeté %s : %s", name, error)
         return
     queue.send_message(json.dumps({
@@ -84,30 +101,25 @@ def dispatcher(event: func.EventGridEvent):
 def worker(message: func.QueueMessage):
     job = json.loads(message.get_body())
     name, identity = job["fileName"], job["id"]
-    try:
-        results.read_item(item=identity, partition_key=name)
-        return
-    except exceptions.CosmosResourceNotFoundError:
-        pass
-    blob = storage.get_blob_client("input", name)
-    rows = parse_csv(blob.download_blob(
-        etag=job["etag"], match_condition=MatchConditions.IfNotModified
-    ).readall())
-    response = http.post(os.environ["API_URL"].rstrip("/") + "/predict", json={"clients": rows})
-    response.raise_for_status()
-    result = response.json()
+    output = storage.get_blob_client("output", f"{identity}.json")
+    if not output.exists():
+        rows = parse_csv(source(name, job["etag"]).download_blob().readall())
+        response = http.post(os.environ["API_URL"].rstrip("/") + "/predict", json={"clients": rows})
+        response.raise_for_status()
+        try:
+            output.upload_blob(json.dumps({"fileName": name, **response.json()}), overwrite=False)
+        except ResourceExistsError:
+            pass
+    result = json.loads(output.download_blob().readall())
     predictions = result["predictions"]
-    storage.get_blob_client("output", f"{identity}.json").upload_blob(
-        json.dumps({"fileName": name, **result}), overwrite=True
-    )
     results.upsert_item({
         "id": identity, "fileName": name, "timestamp": datetime.now(UTC).isoformat(),
         "count": len(predictions), "atRisk": sum(row["prediction"] for row in predictions),
         "highestRisk": max(predictions, key=lambda row: row["churn_probability"]),
         "latencyMs": result["latency_ms"], "modelVersion": result["model_version"],
     })
-    logger.info("Inference completed file=%s clients=%d latency_ms=%.2f",
-                 name, len(predictions), result["latency_ms"])
+    logger.info(json.dumps({"event": "telecom.persisted", "id": identity, "fileName": name,
+                            "clients": len(predictions), "latencyMs": result["latency_ms"]}))
 
 
 @app.route(route="recent", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)

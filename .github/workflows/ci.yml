@@ -14,7 +14,15 @@ jobs:
       - run: pip install -r api/requirements.txt pytest httpx ruff
       - run: ruff check api model functions
       - run: python -m pytest -q
-      - run: docker build -f api/Dockerfile -t telecom-api .
+      - run: docker build -f api/Dockerfile --build-arg GIT_SHA="$GITHUB_SHA" -t telecom-api .
+      - name: Vérifier la taille, la santé et la version de l’image
+        run: |
+          bytes=$(docker image inspect telecom-api --format '{{.Size}}')
+          echo "Taille de l’image : $bytes octets" >> "$GITHUB_STEP_SUMMARY"
+          test "$bytes" -lt 500000000
+          docker run -d --name telecom -p 127.0.0.1:8000:8000 telecom-api
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/version | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha'
       - name: Publier sur GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

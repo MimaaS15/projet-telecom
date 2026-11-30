@@ -29,3 +29,9 @@ def test_predict_invalid_batch():
 
 def test_predict_missing_body():
     assert client.post("/predict").status_code == 422
+
+
+def test_version_exposes_commit():
+    response = client.get("/version")
+    assert response.status_code == 200
+    assert response.json()["commit"]

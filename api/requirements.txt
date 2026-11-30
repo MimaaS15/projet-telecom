@@ -7,3 +7,4 @@ threadpoolctl==3.6.0
 fastapi==0.141.1
 pydantic==2.13.4
 uvicorn==0.52.1
+azure-monitor-opentelemetry==1.8.5
