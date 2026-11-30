@@ -104,8 +104,8 @@ La branche de déploiement est proposée dans la [demande de fusion #1](https://
 
 ## Points à finaliser et preuves à joindre
 
-- GitHub Actions : vérifier l’authentification OIDC et le déploiement automatique après configuration de `production` et fusion de la demande #1. Vérifier aussi la descente à zéro réplica.
+- GitHub Actions : vérifier l’authentification OIDC et le déploiement automatique après configuration de `production` et fusion de la demande #1. La descente à zéro réplica a été vérifiée.
 - Rejets : le dispatcher conserve l’original et un motif JSON ; une démonstration Azure est vérifiée.
 - Observabilité : l’API initialise Azure Monitor OpenTelemetry lorsque la chaîne Application Insights est fournie et émet deux métriques personnalisées. Vérifier leur arrivée dans Azure et démontrer l’alerte. Le worker journalise le nombre de clients et la latence du modèle.
-- File poison : provoquer un échec contrôlé en intégration, par exemple pointer temporairement `API_URL` vers le chemin d’un service de test qui répond en erreur, puis laisser cinq tentatives aboutir et restaurer l’URL.
+- File poison : un message non JSON a été placé dans `inference-requests` ; après cinq essais, il est apparu dans `inference-requests-poison`. Les autres fichiers n’ont pas été affectés.
 - Captures KQL, résultats Azure, coûts, preuve de suppression, vidéo de cinq minutes maximum et soutenance. Suivre la liste des sections 4 et 9 de l’énoncé.
