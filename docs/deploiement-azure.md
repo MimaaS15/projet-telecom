@@ -1,0 +1,15 @@
+# Démonstration Azure du 30 novembre 2026
+
+J’ai déployé le circuit sur mon abonnement Azure for Students, dans le groupe `rg-telecom-ft26` en Suisse du Nord.
+
+| Élément | Résultat vérifié |
+|---|---|
+| [Tableau de bord](https://sttelecomft26.z1.web.core.windows.net/) | Le graphique affiche 1 client à risque et 2 sous le seuil. |
+| [API](https://api-telecom-ft26.icydesert-89a8fe27.switzerlandnorth.azurecontainerapps.io/health) | `/health` répond 200 ; `/version` indique le commit `6ddd89f165499ca51ac954dc972d96870f72703c`. |
+| Functions | `dispatcher`, `worker` et `recent` sont indexées ; `/api/recent` répond 200. |
+| Event Grid | L’abonnement `blob-to-dispatcher` est actif sur les créations de fichiers dans `input/`. |
+| Fichier valide | `demo-valid-20261130121020.csv` : 3 prédictions, dont 1 client à risque ; le résultat est dans `output/` et Cosmos DB. |
+| Fichier invalide | `demo-invalid-20261130121020.csv` : original et `motif.json` dans `rejected/`, avec « Colonnes CSV incorrectes ». |
+| CI | Les vérifications de la branche ont réussi sur GitHub. |
+
+Le tableau et l’API sont publics pour la démonstration. Le registre Azure Container Registry Basic est encore actif et entraîne un coût tant que je le garde. Le budget de 20 € envoie des alertes, mais ne coupe pas automatiquement les ressources. L’environnement GitHub `production` et la visibilité du package GHCR restent à régler par le propriétaire du dépôt avant le premier déploiement automatique.
