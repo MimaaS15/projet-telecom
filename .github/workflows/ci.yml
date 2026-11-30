@@ -24,13 +24,15 @@ jobs:
           curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:8000/version | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha'
       - name: Publier sur GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/deploy-azure-flavio')
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}/api"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker tag telecom-api "$image:$GITHUB_SHA"
-          docker tag telecom-api "$image:1.0.0"
           docker push "$image:$GITHUB_SHA"
-          docker push "$image:1.0.0"
+          if [[ "$GITHUB_REF" == 'refs/heads/main' ]]; then
+            docker tag telecom-api "$image:1.0.0"
+            docker push "$image:1.0.0"
+          fi
