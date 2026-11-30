@@ -1,1 +1,1 @@
-window.RECENT_URL = 'https://VOTRE-FUNCTION-APP.azurewebsites.net/api/recent';
+window.RECENT_URL = 'https://func-telecom-ft26.azurewebsites.net/api/recent';
