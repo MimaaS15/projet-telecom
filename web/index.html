@@ -1,55 +1,80 @@
 <!doctype html>
 <html lang="fr">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Attrition télécom</title>
+<meta name="theme-color" content="#10233d">
+<title>Observatoire télécom · Attrition client</title>
 <style>
-body{font:16px system-ui;background:#f2f5f9;color:#14243b;margin:0}
-main{max-width:1050px;margin:3rem auto;padding:0 1rem}
-section{background:white;border-radius:14px;padding:1.5rem;margin:1rem 0;overflow:auto}
-table{width:100%;border-collapse:collapse;text-align:left}
-td,th{padding:.65rem;border-bottom:1px solid #dce3eb}
-canvas{max-height:260px}
+:root{font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#182b45;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;min-width:320px}
+.topbar{background:#10233d;color:#fff}.topbar-inner{max-width:1240px;min-height:76px;margin:auto;padding:0 28px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:-.02em}.brand-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(145deg,#36d4c2,#187aab);font-size:20px}.topbar-label{color:#b7c7dc;font-size:13px;white-space:nowrap}
+.shell{max-width:1240px;margin:auto;padding:0 28px 56px}.hero{padding:48px 0 30px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px}.eyebrow{margin:0 0 9px;color:#087d83;font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}h1{margin:0;color:#10233d;font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.045em}.hero p:last-child{max-width:620px;margin:13px 0 0;color:#607086;line-height:1.55}.live{display:flex;align-items:center;gap:8px;border:1px solid #c7e8df;background:#eaf8f3;border-radius:999px;padding:9px 13px;color:#127455;font-size:13px;font-weight:700;white-space:nowrap}.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#20b77e;box-shadow:0 0 0 4px #d0f2e4}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.card{background:#fff;border:1px solid #e3eaf3;border-radius:18px;box-shadow:0 8px 28px rgba(24,43,69,.045)}.metric{min-height:147px;padding:22px}.metric-label{margin:0;color:#62748b;font-size:13px;font-weight:650}.metric-value{margin:15px 0 4px;color:#10233d;font-size:37px;line-height:1;font-weight:780;letter-spacing:-.055em;font-variant-numeric:tabular-nums}.metric-note{margin:0;color:#8392a5;font-size:12px}.metric-risk .metric-value{color:#c84b61}
+.overview{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);gap:18px;margin-top:18px}.panel{padding:26px}.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}h2{margin:0;color:#142943;font-size:19px;letter-spacing:-.025em}.subtext{margin:7px 0 0;color:#718197;font-size:13px;line-height:1.5}.chip{background:#ecf5fb;color:#24749a;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:750;white-space:nowrap}
+.risk-layout{display:flex;align-items:center;justify-content:space-around;gap:24px;min-height:240px}.donut{width:188px;height:188px;flex:0 0 188px;border-radius:50%;background:#e9eef4;display:grid;place-items:center}.donut-inner{width:142px;height:142px;border-radius:50%;display:grid;place-content:center;text-align:center;background:#fff}.donut-value{color:#142943;font-size:36px;line-height:1;font-weight:790;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.donut-caption{margin-top:6px;color:#7b8a9c;font-size:12px}.legend{min-width:165px;display:grid;gap:19px}.legend-row{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:10px;font-size:13px;color:#5d7088}.legend-row strong{color:#182b45;font-size:16px;font-variant-numeric:tabular-nums}.dot{width:10px;height:10px;border-radius:50%}.dot-risk{background:#df6676}.dot-safe{background:#23a98f}
+.pipeline{margin:27px 0 0;padding:0;list-style:none;display:grid;gap:15px}.pipeline li{display:flex;align-items:flex-start;gap:13px;color:#5d7088;font-size:13px;line-height:1.4}.step{display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:8px;background:#e5f6f2;color:#138d78;font-weight:800;font-size:12px}.pipeline strong{display:block;margin:0 0 2px;color:#1a304a;font-size:14px}
+.table-card{margin-top:18px;overflow:hidden}.table-head{padding:24px 26px 20px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px}.updated{color:#72849a;font-size:12px;text-align:right}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:13px}th{background:#f8fafd;padding:14px 26px;color:#72849a;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}td{padding:18px 26px;border-top:1px solid #edf1f6;color:#4b5f77;font-variant-numeric:tabular-nums}td:first-child{color:#16344e;font-weight:700}.pill{display:inline-block;padding:5px 9px;border-radius:7px;color:#ad3d55;background:#fcecef;font-weight:750}.empty{padding:34px 26px;text-align:center;color:#73849a;font-size:13px}.footnote{margin:17px 2px 0;color:#8796a8;font-size:12px;line-height:1.5}
+@media(max-width:860px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.overview{grid-template-columns:1fr}}
+@media(max-width:560px){.shell{padding:0 16px 36px}.topbar-inner{min-height:64px;padding:0 16px}.topbar-label{display:none}.hero{padding:34px 0 24px;display:block}.live{width:max-content;margin-top:20px}.metrics{gap:10px}.metric{min-height:128px;padding:17px}.metric-value{font-size:31px}.panel{padding:20px}.risk-layout{flex-wrap:wrap;padding:25px 0 4px}.table-head{padding:20px;display:block}.updated{text-align:left;margin-top:9px}th,td{padding:13px 17px}}
 </style>
-<main>
-<h1>Attrition télécom</h1>
-<p id="status" role="status"></p>
-<section><h2>Clients par niveau de risque</h2><canvas id="risk"></canvas></section>
-<section><h2>Derniers lots traités</h2>
-<table><thead><tr><th>Fichier</th><th>Date</th><th>Clients</th><th>À risque</th><th>Risque maximal</th><th>Modèle</th></tr></thead>
-<tbody id="rows"></tbody></table></section>
+</head>
+<body>
+<header class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-mark" aria-hidden="true">◈</span> Observatoire télécom</div><div class="topbar-label">Projet de synthèse · Systèmes distribués &amp; IA</div></div></header>
+<main class="shell">
+  <div class="hero"><div><p class="eyebrow">Analyse des clients</p><h1>Suivi de l’attrition</h1><p>Les fichiers déposés sont analysés automatiquement. Retrouvez ici les lots traités et les clients qui présentent le risque de départ le plus élevé.</p></div><div class="live">Données actualisées automatiquement</div></div>
+  <section class="metrics" aria-label="Chiffres clés">
+    <div class="card metric"><p class="metric-label">Clients analysés</p><p class="metric-value" id="total-clients">—</p><p class="metric-note">Tous les lots affichés</p></div>
+    <div class="card metric metric-risk"><p class="metric-label">Clients à risque</p><p class="metric-value" id="total-risk">—</p><p class="metric-note">Score supérieur ou égal à 50 %</p></div>
+    <div class="card metric"><p class="metric-label">Taux de risque</p><p class="metric-value" id="risk-rate">—</p><p class="metric-note">Part des clients à risque</p></div>
+    <div class="card metric"><p class="metric-label">Lots traités</p><p class="metric-value" id="total-batches">—</p><p class="metric-note">20 derniers lots au maximum</p></div>
+  </section>
+  <div class="overview">
+    <section class="card panel" aria-labelledby="risk-title"><div class="panel-head"><div><h2 id="risk-title">Répartition du risque</h2><p class="subtext">Vue d’ensemble des clients analysés</p></div><span class="chip">SEUIL 50 %</span></div><div class="risk-layout"><div class="donut" id="donut" role="img" aria-label="Répartition du risque"><div class="donut-inner"><span class="donut-value" id="donut-rate">—</span><span class="donut-caption">à risque</span></div></div><div class="legend"><div class="legend-row"><span class="dot dot-risk"></span><span>À risque</span><strong id="legend-risk">—</strong></div><div class="legend-row"><span class="dot dot-safe"></span><span>Sous le seuil</span><strong id="legend-safe">—</strong></div></div></div></section>
+    <section class="card panel" aria-labelledby="pipeline-title"><div class="panel-head"><div><h2 id="pipeline-title">Comment ça fonctionne</h2><p class="subtext">Du dépôt à la décision, sans intervention manuelle</p></div></div><ol class="pipeline"><li><span class="step">01</span><span><strong>Dépôt du fichier</strong>Un lot de clients CSV arrive dans le stockage Azure.</span></li><li><span class="step">02</span><span><strong>Vérification</strong>La fonction contrôle le format et écarte les fichiers invalides.</span></li><li><span class="step">03</span><span><strong>Prédiction</strong>L’API calcule un score de départ pour chaque client.</span></li><li><span class="step">04</span><span><strong>Restitution</strong>Les résultats sont enregistrés puis affichés ici.</span></li></ol></section>
+  </div>
+  <section class="card table-card" aria-labelledby="batches-title"><div class="table-head"><div><h2 id="batches-title">Derniers lots traités</h2><p class="subtext">Le risque maximal correspond au client le plus exposé de chaque lot.</p></div><div class="updated" id="status" role="status" aria-live="polite">Chargement des données…</div></div><div class="table-scroll"><table><thead><tr><th>Fichier</th><th>Traitement</th><th>Clients</th><th>À risque</th><th>Risque maximal</th><th>Modèle</th></tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="empty" hidden>Aucun lot traité pour le moment.</div></section>
+  <p class="footnote">Démonstration avec des données fictives. Le score est une estimation statistique, pas une certitude sur le comportement d’un client.</p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8"></script>
 <script src="config.js"></script>
 <script>
-const status = document.getElementById('status');
-const chart = new Chart(document.getElementById('risk'), {
-  type: 'bar',
-  data: {labels: ['À risque', 'Sous le seuil'], datasets: [{data:[0,0], backgroundColor:['#c4484c','#16758d']}]},
-  options: {plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,ticks:{precision:0}}}}
-});
+const byId = id => document.getElementById(id);
+const status = byId('status');
 async function refresh() {
   try {
+    if (!window.RECENT_URL) throw new Error('URL des résultats absente');
     const response = await fetch(window.RECENT_URL, {cache:'no-store'});
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const rows = await response.json();
-    const body = document.getElementById('rows');
+    const body = byId('rows');
     body.replaceChildren();
-    let clients = 0;
-    let atRisk = 0;
+    let clients = 0, atRisk = 0;
     for (const row of rows) {
-      clients += row.count;
-      atRisk += row.atRisk;
+      clients += Number(row.count) || 0;
+      atRisk += Number(row.atRisk) || 0;
       const tr = body.insertRow();
-      const percent = Math.round(100 * row.highestRisk.churn_probability);
-      for (const value of [row.fileName, new Date(row.timestamp).toLocaleString('fr-FR'),
-        row.count, row.atRisk, row.highestRisk.customerID + ' · ' + percent + ' %', row.modelVersion]) {
-        tr.insertCell().textContent = value;
-      }
+      const date = new Date(row.timestamp);
+      const risk = Math.round(100 * Number(row.highestRisk.churn_probability));
+      for (const value of [row.fileName, isNaN(date) ? '—' : date.toLocaleString('fr-FR'), row.count, row.atRisk]) tr.insertCell().textContent = value;
+      const badge = document.createElement('span');
+      badge.className = 'pill';
+      badge.textContent = row.highestRisk.customerID + ' · ' + risk + ' %';
+      tr.insertCell().append(badge);
+      tr.insertCell().textContent = row.modelVersion;
     }
-    chart.data.datasets[0].data = [atRisk, clients - atRisk];
-    chart.update();
-    status.textContent = rows.length ? 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR') : 'Aucun lot traité.';
+    const rate = clients ? Math.round(100 * atRisk / clients) : 0;
+    byId('total-clients').textContent = clients;
+    byId('total-risk').textContent = atRisk;
+    byId('risk-rate').textContent = rate + ' %';
+    byId('total-batches').textContent = rows.length;
+    byId('donut-rate').textContent = rate + ' %';
+    byId('legend-risk').textContent = atRisk;
+    byId('legend-safe').textContent = clients - atRisk;
+    byId('donut').style.background = `conic-gradient(#df6676 0% ${rate}%, #23a98f ${rate}% 100%)`;
+    byId('donut').setAttribute('aria-label', `${atRisk} clients à risque sur ${clients}`);
+    byId('empty').hidden = rows.length !== 0;
+    status.textContent = 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR');
   } catch (error) {
     status.textContent = 'Actualisation impossible · ' + error.message;
   }
@@ -57,3 +82,5 @@ async function refresh() {
 refresh();
 setInterval(refresh, 30000);
 </script>
+</body>
+</html>
