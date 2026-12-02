@@ -101,11 +101,3 @@ J’ai créé les ressources dans `rg-telecom-ft26` en Suisse du Nord, sur mon a
 Le 30 novembre 2026, j’ai vérifié les routes `/health`, `/version` et `/predict` de l’API, les trois fonctions `dispatcher`, `worker` et `recent`, ainsi que l’abonnement Event Grid. Le CSV valide a produit un fichier dans `output/` et une ligne dans Cosmos DB. Le CSV invalide a été conservé dans `rejected/` avec le motif `Colonnes CSV incorrectes`. Le tableau de bord affiche le lot valide et le graphique correspondant. Les noms des fichiers de test et les résultats figurent dans [docs/deploiement-azure.md](docs/deploiement-azure.md).
 
 La [demande de fusion #1](https://github.com/MimaaS15/projet-telecom/pull/1) a été intégrée à `main`. Le [déploiement GitHub Actions](https://github.com/MimaaS15/projet-telecom/actions/runs/46525094257) a réussi après correction du sujet OIDC. Un nouveau CSV valide a produit trois prédictions, dont une à risque ; un CSV invalide a été rejeté avec le motif `Colonnes CSV incorrectes`. Le tableau de bord affiche le nouveau lot.
-
-## Points à finaliser et preuves à joindre
-
-- GitHub Actions : l’authentification OIDC et le déploiement automatique sont vérifiés. La descente à zéro réplica a également été vérifiée.
-- Rejets : le dispatcher conserve l’original et un motif JSON ; une démonstration Azure est vérifiée.
-- Observabilité : les métriques personnalisées `telecom.inferences` et `telecom.model.duration` sont présentes dans Azure. L’alerte de taux d’erreur surveille désormais les échecs du `worker` ; son déclenchement reste à confirmer. Le worker journalise le nombre de clients et la latence du modèle.
-- File poison : un message non JSON a été placé dans `inference-requests` ; après cinq essais, il est apparu dans `inference-requests-poison`. Les autres fichiers n’ont pas été affectés.
-- Captures KQL, résultats Azure, coûts et preuve de suppression après la démonstration. La consigne actualisée remplace la soutenance en direct par une vidéo de 10 minutes maximum. Le dépôt avec les autres livrables est annoncé pour le vendredi 4 décembre au soir ; l’heure exacte reste à vérifier sur Bootscamp.
