@@ -11,5 +11,6 @@ J’ai exporté les pages réellement affichées dans Safari, puis créé une im
 | KQL : latence du modèle pour chacun des trois lots | [kql-latences.png](kql-latences.png) |
 | KQL : codes des requêtes Azure Functions | [kql-codes-http.png](kql-codes-http.png) |
 | Azure Monitor : alerte « Telecom - erreurs de prediction » déclenchée | [alerte-declenchee.png](alerte-declenchee.png) |
+| Azure Cost Analysis : filtre `projet=dscc`, coût réel de 0,09 € et budget de 20 €/mois | [couts-projet-dscc-2026-12-02.png](couts-projet-dscc-2026-12-02.png) |
 
 Les compteurs de requêtes HTTP évoluent avec l’usage du tableau de bord. Le code interne `0` des appels `worker` et `dispatcher` ne prouve pas à lui seul que chaque traitement a réussi.
