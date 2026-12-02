@@ -19,4 +19,4 @@ Source : [jeu IBM Telco Customer Churn](https://github.com/IBM/telco-customer-ch
 
 La matrice de confusion est : 202 vrais négatifs, 18 faux positifs, 28 faux négatifs et 52 vrais positifs. Les métriques de référence du modèle, calculées sur **tout** le jeu de test, restent celles du [README](../README.md) et de [model/metrics.json](../model/metrics.json).
 
-Le [tableau de bord Azure](https://sttelecomft26.z1.web.core.windows.net/) affiche 303 clients et 71 à risque, car il contient aussi les trois clients du premier test. La ligne `presentation-300-20261130.csv` montre le résultat propre à ce lot : 300 clients et 70 à risque.
+Le [tableau de bord Azure](https://sttelecomft26.z1.web.core.windows.net/) affiche 306 clients et 72 à risque, car il contient aussi deux lots de test de trois clients chacun. La ligne `presentation-300-20261130.csv` montre le résultat propre à ce lot : 300 clients et 70 à risque.
