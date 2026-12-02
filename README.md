@@ -63,7 +63,7 @@ Le workflow publie l’image vérifiée, contrôle le SHA avec `/version`, publi
 
 ## Requêtes de suivi dans Log Analytics
 
-J’ai exécuté ces trois requêtes dans l’espace `log-telecom-ft26`. Le 30 novembre 2026, elles ont montré deux lots et 303 clients traités, puis les latences de 22,2 ms et 18,5 ms pour les deux fichiers. Les requêtes HTTP de `recent` renvoyaient principalement le code 200. Les captures du portail restent à joindre au rendu.
+J’ai relancé ces trois requêtes dans l’espace `log-telecom-ft26` le 2 décembre 2026. Elles montrent trois lots et 306 clients traités. Les latences du modèle pour ces lots sont de 25,58 ms, 22,19 ms et 18,45 ms ; elles ne mesurent pas la durée du circuit complet. Au moment de la capture, la fonction `recent` comptait 409 réponses 200 et une réponse 499 sur les trente jours consultés. Les [preuves visuelles](docs/captures/README.md) comprennent le tableau de bord, les résultats Azure, les trois requêtes et l’alerte déclenchée.
 
 **Inférences par heure**
 
